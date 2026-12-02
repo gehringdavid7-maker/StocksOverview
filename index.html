@@ -450,6 +450,12 @@
         @media (prefers-reduced-motion: reduce) {
             .focused .stock-col, .focused .stock-actions .white-btn-style, .focused .bs-bar, .focused .bs-kpis, .focused .bs-main > .bs-panel, .focused .bs-scroll > .bs-panel, .focused .zoom-btn .ico-close { animation: none; }
         }
+
+        /* Spalten im Panel scrollen, statt Inhalte zu stauchen: alles behält seine Grösse (wie CELH), der Ticker liegt weiter unten */
+        .stock-col { overflow-x: hidden; overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; }
+        .stock-col::-webkit-scrollbar { display: none; }
+        .stock-col > * { flex-shrink: 0; }
+        .stock-col .ticker-item { width: 100%; margin: 0 0 9px; }
     </style>
     <script type="module" src="https://widgets.tradingview-widget.com/w/en/tv-single-ticker.js"></script>
     <script type="module" src="https://widgets.tradingview-widget.com/w/en/tv-seasonal-chart.js"></script>
