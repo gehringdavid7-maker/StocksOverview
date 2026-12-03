@@ -1382,47 +1382,52 @@ const BALANCE_DATA = {
             const L = (k) => bsLab(BS_METRICS.find((m) => m.k === k));
             if (BS.flow === 'inc') {
                 if (r.rev == null || !(r.rev > 0) || r.ni == null) return null;
-                if (r.gp == null || !(r.gp > 0)) {   // ohne Bruttogewinn (z.B. SOFI): Umsatz -> Gewinn / Kosten
-                    const n0 = Math.max(r.ni, 0);
-                    if (n0 > r.rev) {
-                        const nt = BS.d.notes && BS.d.notes[BS.sel];
-                        return {
-                            total: r.rev,
-                            cols: [[{ id: 'rev', label: L('rev'), v: r.rev, c: 'k' }, { id: 'ex', label: 'One-off gains / other', v: n0 - r.rev, c: 'm' }], [{ id: 'ni', label: L('ni'), v: n0, c: 'k' }]],
-                            links: [['rev', 'ni'], ['ex', 'ni']],
-                            note: 'Net income is higher than revenue because of one-off gains.' + (nt ? ' ' + nt : '')
-                        };
-                    }
+                const nt = BS.d.notes && BS.d.notes[BS.sel], ntx = nt ? ' ' + nt : '';
+                const loss = r.ni < 0 ? -r.ni : 0, ni = Math.max(r.ni, 0);
+                const lossNode = { id: 'ls', label: 'Net loss', v: loss, real: r.ni, c: 'm' };
+                if (r.gp == null || !(r.gp > 0) || r.gp > r.rev) {   // ohne Bruttogewinn (z.B. SOFI): Umsatz -> Gewinn / Kosten
+                    if (loss) return {
+                        total: r.rev,
+                        cols: [[{ id: 'rev', label: bsLab(BS_METRICS[0]), v: r.rev, c: 'k' }, lossNode], [{ id: 'opex', label: 'Costs & other', v: r.rev + loss, c: 'c' }]],
+                        links: [['rev', 'opex'], ['ls', 'opex']],
+                        note: 'Costs exceed revenue by the net loss of ' + skMoney(loss) + '.' + ntx
+                    };
+                    if (ni > r.rev) return {
+                        total: r.rev,
+                        cols: [[{ id: 'rev', label: bsLab(BS_METRICS[0]), v: r.rev, c: 'k' }, { id: 'ex', label: 'One-off gains / other', v: ni - r.rev, c: 'm' }], [{ id: 'ni', label: bsLab(BS_METRICS[2]), v: ni, c: 'k' }]],
+                        links: [['rev', 'ni'], ['ex', 'ni']],
+                        note: 'Net income is higher than revenue because of one-off gains.' + ntx
+                    };
                     return {
                         total: r.rev,
-                        cols: [[{ id: 'rev', label: L('rev'), v: r.rev, c: 'k' }], [{ id: 'ni', label: r.ni < 0 ? 'Net income (loss)' : L('ni'), v: n0, real: r.ni, c: 'k' }, { id: 'opex', label: 'Costs & other', v: r.rev - n0, c: 'c' }]],
+                        cols: [[{ id: 'rev', label: bsLab(BS_METRICS[0]), v: r.rev, c: 'k' }], [{ id: 'ni', label: bsLab(BS_METRICS[2]), v: ni, c: 'k' }, { id: 'opex', label: 'Costs & other', v: r.rev - ni, c: 'c' }]],
                         links: [['rev', 'ni'], ['rev', 'opex']],
-                        note: r.ni < 0 ? 'Net loss of ' + skMoney(-r.ni) + ': costs exceed revenue.' : ''
+                        note: ''
                     };
                 }
-                const ni = Math.max(r.ni, 0), cogs = Math.max(r.rev - r.gp, 0);
+                const cogs = Math.max(r.rev - r.gp, 0);
+                const c0 = { id: 'rev', label: bsLab(BS_METRICS[0]), v: r.rev, c: 'k' };
+                const gpN = { id: 'gp', label: bsLab(BS_METRICS[1]), v: r.gp, c: 'k' }, cogsN = { id: 'cogs', label: 'Cost of revenue', v: cogs, c: 'c' };
+                if (loss) return {   // Verlust: Betriebskosten übersteigen den Bruttogewinn
+                    total: r.rev,
+                    cols: [[c0], [gpN, cogsN, lossNode], [{ id: 'opex', label: 'Operating & other costs', v: r.gp + loss, c: 'c' }]],
+                    links: [['rev', 'gp'], ['rev', 'cogs'], ['gp', 'opex'], ['ls', 'opex']],
+                    note: 'Operating and other costs exceed gross profit by the net loss of ' + skMoney(loss) + '.' + ntx
+                };
                 if (ni > r.gp) {   // Gewinn höher als Bruttogewinn (z.B. einmaliger Steuerertrag): zusätzliche Quelle
-                    const ex = ni - r.gp, nt = BS.d.notes && BS.d.notes[BS.sel];
+                    const ex = ni - r.gp;
                     return {
                         total: r.rev,
-                        cols: [
-                            [{ id: 'rev', label: L('rev'), v: r.rev, c: 'k' }],
-                            [{ id: 'gp', label: L('gp'), v: r.gp, c: 'k' }, { id: 'cogs', label: 'Cost of revenue', v: cogs, c: 'c' }, { id: 'ex', label: 'Other income / tax effects', v: ex, c: 'm' }],
-                            [{ id: 'ni', label: L('ni'), v: ni, c: 'k' }]
-                        ],
+                        cols: [[c0], [gpN, cogsN, { id: 'ex', label: 'Other income / tax effects', v: ex, c: 'm' }], [{ id: 'ni', label: bsLab(BS_METRICS[2]), v: ni, c: 'k' }]],
                         links: [['rev', 'gp'], ['rev', 'cogs'], ['gp', 'ni'], ['ex', 'ni']],
-                        note: 'Net income (' + skMoney(ni) + ') is higher than gross profit (' + skMoney(r.gp) + '): one-off gains or tax effects of at least ' + skMoney(ex) + ' (net of operating costs) add to the result.' + (nt ? ' ' + nt : '')
+                        note: 'Net income (' + skMoney(ni) + ') is higher than gross profit (' + skMoney(r.gp) + '): one-off gains or tax effects of at least ' + skMoney(ex) + ' (net of operating costs) add to the result.' + ntx
                     };
                 }
                 return {
                     total: r.rev,
-                    cols: [
-                        [{ id: 'rev', label: L('rev'), v: r.rev, c: 'k' }],
-                        [{ id: 'gp', label: L('gp'), v: r.gp, c: 'k' }, { id: 'cogs', label: 'Cost of revenue', v: cogs, c: 'c' }],
-                        [{ id: 'ni', label: r.ni < 0 ? 'Net income (loss)' : L('ni'), v: ni, real: r.ni, c: 'k' }, { id: 'opex', label: 'Operating & other costs', v: r.gp - ni, c: 'c' }]
-                    ],
+                    cols: [[c0], [gpN, cogsN], [{ id: 'ni', label: bsLab(BS_METRICS[2]), v: ni, c: 'k' }, { id: 'opex', label: 'Operating & other costs', v: r.gp - ni, c: 'c' }]],
                     links: [['rev', 'gp'], ['rev', 'cogs'], ['gp', 'ni'], ['gp', 'opex']],
-                    note: r.ni < 0 ? 'Net loss of ' + skMoney(-r.ni) + ': operating and other costs exceed gross profit.' : ''
+                    note: ''
                 };
             }
             const ta = r.ta != null ? r.ta : (r.tl != null && r.eq != null ? r.tl + r.eq + (r.pref || 0) : null);
@@ -1452,8 +1457,8 @@ const BALANCE_DATA = {
         function bsSankey() {
             const r = BS.rows.find((x) => x.p === BS.sel);
             const d = r && skData(r);
-            if (!d) return '<div class="bs-empty" style="padding:30px 0">No ' + (BS.flow === 'inc' ? 'income' : 'balance sheet') + ' figures for ' + BS.sel + ' – pick another period.</div>';
-            const W = 1000, H = 420, top = 50, bot = 50, gap = 18, avail = H - top - bot, nodeW = 16;
+            if (!d) return '<div class="bs-empty" style="padding:30px 0">' + (r && r.rev == null && r.ni != null ? 'No revenue reported in ' + BS.sel + ' (pre-revenue) – net loss ' + skMoney(-r.ni) + '.' : 'No revenue figures for ' + BS.sel + ' – pick another period.') + '</div>';
+            const W = 1000, H = 440, top = 66, bot = 56, gap = 18, avail = H - top - bot, nodeW = 16;
             const xs = [210, 492, 774];
             const gapOf = (col) => col.length >= 3 ? 56 : gap;   // 3 Knoten in einer Spalte: Platz für das Label dazwischen
             let scale = Infinity;
@@ -1495,7 +1500,7 @@ const BALANCE_DATA = {
             });
             Object.keys(nodes).forEach((id) => {
                 const n = nodes[id], real = n.real != null ? n.real : n.v, pct = n.v / d.total * 100;
-                const pt = pct >= 0.1 ? pct.toLocaleString('de-CH', { maximumFractionDigits: pct < 10 ? 1 : 0 }) + ' %' : '<0,1 %';
+                const pt = pct > 999 ? '>999 %' : pct >= 0.1 ? pct.toLocaleString('de-CH', { maximumFractionDigits: pct < 10 ? 1 : 0 }) + ' %' : '<0,1 %';
                 ns += '<rect class="sk-n" data-n="' + id + '" x="' + n.x + '" y="' + n.y + '" width="' + nodeW + '" height="' + n.h + '" rx="2"><title>' + bsEsc(n.label + ': ' + skMoney(real)) + '</title></rect>';
                 let tx, ty, anc;
                 if (n.col === 0) { tx = n.x - 12; anc = 'end'; ty = n.ly; }
