@@ -1384,6 +1384,15 @@ const BALANCE_DATA = {
                 if (r.rev == null || !(r.rev > 0) || r.ni == null) return null;
                 if (r.gp == null || !(r.gp > 0)) {   // ohne Bruttogewinn (z.B. SOFI): Umsatz -> Gewinn / Kosten
                     const n0 = Math.max(r.ni, 0);
+                    if (n0 > r.rev) {
+                        const nt = BS.d.notes && BS.d.notes[BS.sel];
+                        return {
+                            total: r.rev,
+                            cols: [[{ id: 'rev', label: L('rev'), v: r.rev, c: 'k' }, { id: 'ex', label: 'One-off gains / other', v: n0 - r.rev, c: 'm' }], [{ id: 'ni', label: L('ni'), v: n0, c: 'k' }]],
+                            links: [['rev', 'ni'], ['ex', 'ni']],
+                            note: 'Net income is higher than revenue because of one-off gains.' + (nt ? ' ' + nt : '')
+                        };
+                    }
                     return {
                         total: r.rev,
                         cols: [[{ id: 'rev', label: L('rev'), v: r.rev, c: 'k' }], [{ id: 'ni', label: r.ni < 0 ? 'Net income (loss)' : L('ni'), v: n0, real: r.ni, c: 'k' }, { id: 'opex', label: 'Costs & other', v: r.rev - n0, c: 'c' }]],
@@ -1392,6 +1401,19 @@ const BALANCE_DATA = {
                     };
                 }
                 const ni = Math.max(r.ni, 0), cogs = Math.max(r.rev - r.gp, 0);
+                if (ni > r.gp) {   // Gewinn höher als Bruttogewinn (z.B. einmaliger Steuerertrag): zusätzliche Quelle
+                    const ex = ni - r.gp, nt = BS.d.notes && BS.d.notes[BS.sel];
+                    return {
+                        total: r.rev,
+                        cols: [
+                            [{ id: 'rev', label: L('rev'), v: r.rev, c: 'k' }],
+                            [{ id: 'gp', label: L('gp'), v: r.gp, c: 'k' }, { id: 'cogs', label: 'Cost of revenue', v: cogs, c: 'c' }, { id: 'ex', label: 'Other income / tax effects', v: ex, c: 'm' }],
+                            [{ id: 'ni', label: L('ni'), v: ni, c: 'k' }]
+                        ],
+                        links: [['rev', 'gp'], ['rev', 'cogs'], ['gp', 'ni'], ['ex', 'ni']],
+                        note: 'Net income (' + skMoney(ni) + ') is higher than gross profit (' + skMoney(r.gp) + '): one-off gains or tax effects of at least ' + skMoney(ex) + ' (net of operating costs) add to the result.' + (nt ? ' ' + nt : '')
+                    };
+                }
                 return {
                     total: r.rev,
                     cols: [
@@ -1433,19 +1455,20 @@ const BALANCE_DATA = {
             if (!d) return '<div class="bs-empty" style="padding:30px 0">No ' + (BS.flow === 'inc' ? 'income' : 'balance sheet') + ' figures for ' + BS.sel + ' – pick another period.</div>';
             const W = 1000, H = 420, top = 50, bot = 50, gap = 18, avail = H - top - bot, nodeW = 16;
             const xs = [210, 492, 774];
+            const gapOf = (col) => col.length >= 3 ? 56 : gap;   // 3 Knoten in einer Spalte: Platz für das Label dazwischen
             let scale = Infinity;
             d.cols.forEach((col) => {
                 const tot = col.reduce((a, n) => a + n.v, 0);
-                if (tot > 0) scale = Math.min(scale, (avail - gap * (col.length - 1)) / tot);
+                if (tot > 0) scale = Math.min(scale, (avail - gapOf(col) * (col.length - 1)) / tot);
             });
             const nodes = {};
             d.cols.forEach((col, ci) => {
                 col = col.filter((n) => n.v > 0 || (ci === 1 && d.cols.length === 3));
                 const cx = d.cols.length === 2 ? [xs[0], xs[2]][ci] : xs[ci];
                 const hs = col.map((n) => Math.max(n.v * scale, 4));
-                const tot = hs.reduce((a, b) => a + b, 0) + gap * (col.length - 1);
+                const gp_ = gapOf(col), tot = hs.reduce((a, b) => a + b, 0) + gp_ * (col.length - 1);
                 let y = top + (avail - tot) / 2;
-                col.forEach((n, i) => { n.x = cx; n.y = y; n.h = hs[i]; n.col = ci; n.first = i === 0; n.out = 0; n.inn = 0; nodes[n.id] = n; y += hs[i] + gap; });
+                col.forEach((n, i) => { n.x = cx; n.y = y; n.h = hs[i]; n.col = ci; n.first = i === 0; n.out = 0; n.inn = 0; nodes[n.id] = n; y += hs[i] + gp_; });
             });
             let links = '';
             d.links.forEach((l) => {
