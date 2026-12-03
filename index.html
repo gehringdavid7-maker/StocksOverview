@@ -1113,7 +1113,7 @@ const BALANCE_DATA = {
             { k: 'rpm', label: 'Revenue / member', kind: 'usd', good: 1, grp: 'KPIs' }
         ];
         const BS_FLOW = ['rev', 'gp', 'ni'];
-        const BS = { sym: null, d: null, flow: 'bal', mode: 'quarterly', range: 8, metric: 'rev', overlay: 'yoy', sel: null, rows: [], vis: [], card: null };
+        const BS = { sym: null, d: null, flow: 'inc', mode: 'quarterly', range: 8, metric: 'rev', overlay: 'yoy', sel: null, rows: [], vis: [], card: null };
 
         function bsBuild(d, mode) {
             const q = d.quarterly || [], y = d.yearly || [];
@@ -1381,7 +1381,16 @@ const BALANCE_DATA = {
         function skData(r) {
             const L = (k) => bsLab(BS_METRICS.find((m) => m.k === k));
             if (BS.flow === 'inc') {
-                if (r.rev == null || r.gp == null || !(r.rev > 0) || !(r.gp > 0) || r.ni == null) return null;
+                if (r.rev == null || !(r.rev > 0) || r.ni == null) return null;
+                if (r.gp == null || !(r.gp > 0)) {   // ohne Bruttogewinn (z.B. SOFI): Umsatz -> Gewinn / Kosten
+                    const n0 = Math.max(r.ni, 0);
+                    return {
+                        total: r.rev,
+                        cols: [[{ id: 'rev', label: L('rev'), v: r.rev, c: 'k' }], [{ id: 'ni', label: r.ni < 0 ? 'Net income (loss)' : L('ni'), v: n0, real: r.ni, c: 'k' }, { id: 'opex', label: 'Costs & other', v: r.rev - n0, c: 'c' }]],
+                        links: [['rev', 'ni'], ['rev', 'opex']],
+                        note: r.ni < 0 ? 'Net loss of ' + skMoney(-r.ni) + ': costs exceed revenue.' : ''
+                    };
+                }
                 const ni = Math.max(r.ni, 0), cogs = Math.max(r.rev - r.gp, 0);
                 return {
                     total: r.rev,
@@ -1431,11 +1440,12 @@ const BALANCE_DATA = {
             });
             const nodes = {};
             d.cols.forEach((col, ci) => {
-                col = col.filter((n) => n.v > 0 || ci === 1);
+                col = col.filter((n) => n.v > 0 || (ci === 1 && d.cols.length === 3));
+                const cx = d.cols.length === 2 ? [xs[0], xs[2]][ci] : xs[ci];
                 const hs = col.map((n) => Math.max(n.v * scale, 4));
                 const tot = hs.reduce((a, b) => a + b, 0) + gap * (col.length - 1);
                 let y = top + (avail - tot) / 2;
-                col.forEach((n, i) => { n.x = xs[ci]; n.y = y; n.h = hs[i]; n.col = ci; n.first = i === 0; n.out = 0; n.inn = 0; nodes[n.id] = n; y += hs[i] + gap; });
+                col.forEach((n, i) => { n.x = cx; n.y = y; n.h = hs[i]; n.col = ci; n.first = i === 0; n.out = 0; n.inn = 0; nodes[n.id] = n; y += hs[i] + gap; });
             });
             let links = '';
             d.links.forEach((l) => {
@@ -1503,7 +1513,6 @@ const BALANCE_DATA = {
             const sk = c.querySelector('.bs-sk');
             sk.classList.toggle('anim', anim !== false);
             sk.innerHTML = bsSankey();
-            c.querySelector('.bs-flowhead .bs-chips').innerHTML = [['bal', 'Balance sheet'], ['inc', 'Income']].map((f) => '<button type="button" class="bs-chip' + (BS.flow === f[0] ? ' on' : '') + '" data-f="' + f[0] + '">' + f[1] + '</button>').join('');
             c.querySelector('.bs-flowper').textContent = BS.sel || '';
             c.querySelector('.bs-tblwrap').innerHTML = bsTable();
         }
@@ -1537,11 +1546,11 @@ const BALANCE_DATA = {
                     '<div class="bs-kpis"></div>' +
                     '<div class="bs-main"><div class="bs-panel"><div class="bs-chips"></div><div class="bs-ovr"></div><div class="bs-chart"></div></div>' +
                     '<div class="bs-panel"><div class="bs-detail"></div></div></div>' +
-                    '<div class="bs-panel bs-flow" style="margin-bottom:14px"><div class="bs-flowhead"><div class="bs-h">Flow <span class="bs-flowper"></span> <span style="text-transform:none;letter-spacing:0;font-weight:400;color:#8f8f8f">\u2013 where the money comes from and where it goes</span></div><div class="bs-chips"></div></div><div class="bs-sk"></div></div>' +
+                    '<div class="bs-panel bs-flow" style="margin-bottom:14px"><div class="bs-flowhead"><div class="bs-h">Revenue flow <span class="bs-flowper"></span> <span style="text-transform:none;letter-spacing:0;font-weight:400;color:#8f8f8f">\u2013 where the revenue goes</span></div></div><div class="bs-sk"></div></div>' +
                     '<div class="bs-panel" style="margin-bottom:14px"><div class="bs-h">Analysis <span style="text-transform:none;letter-spacing:0;font-weight:400;color:#8f8f8f">– calculated from the reported figures, not investment advice</span></div><div class="bs-ins"></div></div>' +
                     '<div class="bs-panel"><button type="button" class="bs-copy">Copy table</button><div class="bs-h">Data table <span style="text-transform:none;letter-spacing:0;font-weight:400;color:#8f8f8f">– click a column to select the period</span></div><div class="bs-tblwrap"></div></div>' +
                     '<div class="bs-src">' + (d.source || '') + '</div></div>');
-                Object.assign(BS, { sym, d, card, flow: 'bal', mode: 'quarterly', range: 8, metric: 'rev', overlay: 'yoy', sel: null });
+                Object.assign(BS, { sym, d, card, flow: 'inc', mode: 'quarterly', range: 8, metric: 'rev', overlay: 'yoy', sel: null });
                 if (!(d.quarterly || []).length) BS.mode = 'yearly';
                 if ((d.quarterly || []).filter((r) => r.rev != null).length < 6) BS.metric = 'ni';
                 const ins = card.querySelector('.bs-ins');
