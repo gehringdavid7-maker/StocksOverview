@@ -456,6 +456,26 @@
         .stock-col::-webkit-scrollbar { display: none; }
         .stock-col > * { flex-shrink: 0; }
         .stock-col .ticker-item { width: 100%; margin: 0 0 9px; }
+
+        /* Flow-Diagramm (Sankey) */
+        .bs-flowhead { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 4px; }
+        .bs-flowhead .bs-h { margin: 0; }
+        .bs-flowhead .bs-chips { margin: 0; }
+        .bs-flowper { color: #fff; font-weight: 700; }
+        .sk-svg { width: 100%; height: auto; display: block; overflow: visible; }
+        .sk-l { fill: #fff; transition: opacity .2s ease; }
+        .sk-l.k { fill-opacity: 0.34; } .sk-l.m { fill-opacity: 0.22; } .sk-l.c { fill-opacity: 0.13; }
+        .sk-l:hover, .sk-l.hl { fill-opacity: 0.55; }
+        .sk-svg.dim .sk-l:not(.hl) { opacity: 0.35; }
+        .sk-n { fill: #fff; }
+        .sk-t { font-family: inherit; }
+        .sk-name { font-size: 14px; font-weight: 600; fill: #a8a8a8; }
+        .sk-val { font-size: 17px; font-weight: 700; fill: #fff; }
+        .sk-val.neg { fill: #ff8f8f; }
+        .sk-pct { font-size: 13px; font-weight: 500; fill: #8f8f8f; }
+        @keyframes skReveal { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+        .bs-sk.anim .sk-links { animation: skReveal .9s .2s cubic-bezier(.3, .7, .2, 1) both; }
+        @media (prefers-reduced-motion: reduce) { .bs-sk.anim .sk-links { animation: none; } }
     </style>
     <script type="module" src="https://widgets.tradingview-widget.com/w/en/tv-single-ticker.js"></script>
     <script type="module" src="https://widgets.tradingview-widget.com/w/en/tv-seasonal-chart.js"></script>
@@ -1093,7 +1113,7 @@ const BALANCE_DATA = {
             { k: 'rpm', label: 'Revenue / member', kind: 'usd', good: 1, grp: 'KPIs' }
         ];
         const BS_FLOW = ['rev', 'gp', 'ni'];
-        const BS = { sym: null, d: null, mode: 'quarterly', range: 8, metric: 'rev', overlay: 'yoy', sel: null, rows: [], vis: [], card: null };
+        const BS = { sym: null, d: null, flow: 'bal', mode: 'quarterly', range: 8, metric: 'rev', overlay: 'yoy', sel: null, rows: [], vis: [], card: null };
 
         function bsBuild(d, mode) {
             const q = d.quarterly || [], y = d.yearly || [];
@@ -1351,6 +1371,108 @@ const BALANCE_DATA = {
             return lines.join('\n');
         }
 
+
+        // ---------- Flow-Diagramm (Sankey): Bilanz bzw. Ergebnis der gewählten Periode ----------
+        function skMoney(v) {
+            const a = Math.abs(v), sg = v < 0 ? '−' : '';
+            if (a >= 1000) return sg + '$' + (a / 1000).toLocaleString('de-CH', { maximumFractionDigits: 2 }) + ' Mrd';
+            return sg + '$' + a.toLocaleString('de-CH', { maximumFractionDigits: a < 10 ? 2 : 1 }) + ' Mio';
+        }
+        function skData(r) {
+            const L = (k) => bsLab(BS_METRICS.find((m) => m.k === k));
+            if (BS.flow === 'inc') {
+                if (r.rev == null || r.gp == null || !(r.rev > 0) || !(r.gp > 0) || r.ni == null) return null;
+                const ni = Math.max(r.ni, 0), cogs = Math.max(r.rev - r.gp, 0);
+                return {
+                    total: r.rev,
+                    cols: [
+                        [{ id: 'rev', label: L('rev'), v: r.rev, c: 'k' }],
+                        [{ id: 'gp', label: L('gp'), v: r.gp, c: 'k' }, { id: 'cogs', label: 'Cost of revenue', v: cogs, c: 'c' }],
+                        [{ id: 'ni', label: r.ni < 0 ? 'Net income (loss)' : L('ni'), v: ni, real: r.ni, c: 'k' }, { id: 'opex', label: 'Operating & other costs', v: r.gp - ni, c: 'c' }]
+                    ],
+                    links: [['rev', 'gp'], ['rev', 'cogs'], ['gp', 'ni'], ['gp', 'opex']],
+                    note: r.ni < 0 ? 'Net loss of ' + skMoney(-r.ni) + ': operating and other costs exceed gross profit.' : ''
+                };
+            }
+            const ta = r.ta != null ? r.ta : (r.tl != null && r.eq != null ? r.tl + r.eq + (r.pref || 0) : null);
+            if (ta == null || !(ta > 0) || r.cash == null) return null;
+            const debt = r.debt || 0, dep = r.dep || 0, pref = r.pref || 0, eq = r.eq == null ? 0 : r.eq;
+            const other = ta - eq - pref - debt - dep;
+            const right = [
+                { id: 'eq', label: L('eq'), real: eq, c: 'k' },
+                { id: 'pref', label: L('pref'), real: pref, c: 'm' },
+                { id: 'dep', label: L('dep'), real: dep, c: 'm' },
+                { id: 'debt', label: L('debt'), real: debt, c: 'c' },
+                { id: 'oth', label: 'Other liabilities', real: other, c: 'c' }
+            ].filter((n) => Math.abs(n.real) > ta * 0.0005);
+            const sum = right.reduce((a, n) => a + Math.max(n.real, 0), 0) || 1;
+            right.forEach((n) => { n.v = Math.max(n.real, 0) * ta / sum; });
+            return {
+                total: ta,
+                cols: [
+                    [{ id: 'cash', label: bsLab(BS_METRICS.find((m) => m.k === 'cash')), v: Math.min(Math.max(r.cash, 0), ta), real: r.cash, c: 'k' }, { id: 'oa', label: 'Other assets', v: ta - Math.min(Math.max(r.cash, 0), ta), c: 'c' }],
+                    [{ id: 'ta', label: 'Total assets', v: ta, c: 'k' }],
+                    right
+                ],
+                links: [['cash', 'ta'], ['oa', 'ta']].concat(right.map((n) => ['ta', n.id])),
+                note: ''
+            };
+        }
+        function bsSankey() {
+            const r = BS.rows.find((x) => x.p === BS.sel);
+            const d = r && skData(r);
+            if (!d) return '<div class="bs-empty" style="padding:30px 0">No ' + (BS.flow === 'inc' ? 'income' : 'balance sheet') + ' figures for ' + BS.sel + ' – pick another period.</div>';
+            const W = 1000, H = 420, top = 50, bot = 50, gap = 18, avail = H - top - bot, nodeW = 16;
+            const xs = [210, 492, 774];
+            let scale = Infinity;
+            d.cols.forEach((col) => {
+                const tot = col.reduce((a, n) => a + n.v, 0);
+                if (tot > 0) scale = Math.min(scale, (avail - gap * (col.length - 1)) / tot);
+            });
+            const nodes = {};
+            d.cols.forEach((col, ci) => {
+                col = col.filter((n) => n.v > 0 || ci === 1);
+                const hs = col.map((n) => Math.max(n.v * scale, 4));
+                const tot = hs.reduce((a, b) => a + b, 0) + gap * (col.length - 1);
+                let y = top + (avail - tot) / 2;
+                col.forEach((n, i) => { n.x = xs[ci]; n.y = y; n.h = hs[i]; n.col = ci; n.first = i === 0; n.out = 0; n.inn = 0; nodes[n.id] = n; y += hs[i] + gap; });
+            });
+            let links = '';
+            d.links.forEach((l) => {
+                const a = nodes[l[0]], b = nodes[l[1]];
+                if (!a || !b) return;
+                const v = d.links.filter((x) => x[0] === l[0]).length === 1 ? a.v : b.v;
+                const ha = v / a.v * a.h, hb = v / b.v * b.h;
+                const y0 = a.y + a.out, y1 = b.y + b.inn;
+                a.out += ha; b.inn += hb;
+                const x0 = a.x + nodeW, x1 = b.x, xm = (x0 + x1) / 2;
+                const cls = a.col === 0 ? a.c : b.c;
+                const path = 'M' + x0 + ',' + y0 + ' C' + xm + ',' + y0 + ' ' + xm + ',' + y1 + ' ' + x1 + ',' + y1 + ' L' + x1 + ',' + (y1 + hb) + ' C' + xm + ',' + (y1 + hb) + ' ' + xm + ',' + (y0 + ha) + ' ' + x0 + ',' + (y0 + ha) + ' Z';
+                const val = v === a.v ? (a.real != null ? a.real : a.v) : (b.real != null ? b.real : b.v);
+                links += '<path class="sk-l ' + cls + '" data-s="' + l[0] + '" data-t="' + l[1] + '" d="' + path + '"><title>' + bsEsc(a.label + ' → ' + b.label + ': ' + skMoney(val)) + '</title></path>';
+            });
+            let ns = '', labels = '';
+            // Seitenlabels: Mindestabstand, damit kleine Nachbarn sich nicht überlappen
+            [0, d.cols.length - 1].forEach((ci) => {
+                const side = Object.values(nodes).filter((n) => n.col === ci).sort((m, n) => m.y - n.y);
+                let last = -1e9;
+                side.forEach((n) => { n.ly = Math.max(n.y + n.h / 2 - 8, last + 48); last = n.ly; });
+                const over = last - (H - 22);
+                if (over > 0) side.forEach((n) => { n.ly -= over; });
+            });
+            Object.keys(nodes).forEach((id) => {
+                const n = nodes[id], real = n.real != null ? n.real : n.v, pct = n.v / d.total * 100;
+                const pt = pct >= 0.1 ? pct.toLocaleString('de-CH', { maximumFractionDigits: pct < 10 ? 1 : 0 }) + ' %' : '<0,1 %';
+                ns += '<rect class="sk-n" data-n="' + id + '" x="' + n.x + '" y="' + n.y + '" width="' + nodeW + '" height="' + n.h + '" rx="2"><title>' + bsEsc(n.label + ': ' + skMoney(real)) + '</title></rect>';
+                let tx, ty, anc;
+                if (n.col === 0) { tx = n.x - 12; anc = 'end'; ty = n.ly; }
+                else if (n.col === d.cols.length - 1) { tx = n.x + nodeW + 12; anc = 'start'; ty = n.ly; }
+                else { tx = n.x + nodeW / 2; anc = 'middle'; ty = n.first ? n.y - 36 : n.y + n.h + 18; }
+                labels += '<text class="sk-t" x="' + tx + '" y="' + ty + '" text-anchor="' + anc + '" data-n="' + id + '"><tspan class="sk-name" x="' + tx + '">' + bsEsc(n.label) + '</tspan><tspan class="sk-val' + (real < 0 ? ' neg' : '') + '" x="' + tx + '" dy="19">' + skMoney(real) + '</tspan><tspan class="sk-pct" dx="6">' + pt + '</tspan></text>';
+            });
+            return '<svg class="sk-svg" viewBox="0 0 ' + W + ' ' + H + '"><g class="sk-links">' + links + '</g>' + ns + labels + '</svg>' + (d.note ? '<div class="bs-note" style="margin-top:6px">' + bsEsc(d.note) + '</div>' : '');
+        }
+
         function bsDraw(anim) {
             const c = BS.card;
             BS.rows = bsBuild(BS.d, BS.mode);
@@ -1378,6 +1500,11 @@ const BALANCE_DATA = {
             ch.classList.toggle('anim', anim !== false);
             ch.innerHTML = bsChart();
             c.querySelector('.bs-detail').innerHTML = bsDetail();
+            const sk = c.querySelector('.bs-sk');
+            sk.classList.toggle('anim', anim !== false);
+            sk.innerHTML = bsSankey();
+            c.querySelector('.bs-flowhead .bs-chips').innerHTML = [['bal', 'Balance sheet'], ['inc', 'Income']].map((f) => '<button type="button" class="bs-chip' + (BS.flow === f[0] ? ' on' : '') + '" data-f="' + f[0] + '">' + f[1] + '</button>').join('');
+            c.querySelector('.bs-flowper').textContent = BS.sel || '';
             c.querySelector('.bs-tblwrap').innerHTML = bsTable();
         }
 
@@ -1410,22 +1537,39 @@ const BALANCE_DATA = {
                     '<div class="bs-kpis"></div>' +
                     '<div class="bs-main"><div class="bs-panel"><div class="bs-chips"></div><div class="bs-ovr"></div><div class="bs-chart"></div></div>' +
                     '<div class="bs-panel"><div class="bs-detail"></div></div></div>' +
+                    '<div class="bs-panel bs-flow" style="margin-bottom:14px"><div class="bs-flowhead"><div class="bs-h">Flow <span class="bs-flowper"></span> <span style="text-transform:none;letter-spacing:0;font-weight:400;color:#8f8f8f">\u2013 where the money comes from and where it goes</span></div><div class="bs-chips"></div></div><div class="bs-sk"></div></div>' +
                     '<div class="bs-panel" style="margin-bottom:14px"><div class="bs-h">Analysis <span style="text-transform:none;letter-spacing:0;font-weight:400;color:#8f8f8f">– calculated from the reported figures, not investment advice</span></div><div class="bs-ins"></div></div>' +
                     '<div class="bs-panel"><button type="button" class="bs-copy">Copy table</button><div class="bs-h">Data table <span style="text-transform:none;letter-spacing:0;font-weight:400;color:#8f8f8f">– click a column to select the period</span></div><div class="bs-tblwrap"></div></div>' +
                     '<div class="bs-src">' + (d.source || '') + '</div></div>');
-                Object.assign(BS, { sym, d, card, mode: 'quarterly', range: 8, metric: 'rev', overlay: 'yoy', sel: null });
+                Object.assign(BS, { sym, d, card, flow: 'bal', mode: 'quarterly', range: 8, metric: 'rev', overlay: 'yoy', sel: null });
                 if (!(d.quarterly || []).length) BS.mode = 'yearly';
                 if ((d.quarterly || []).filter((r) => r.rev != null).length < 6) BS.metric = 'ni';
                 const ins = card.querySelector('.bs-ins');
                 ins.innerHTML = bsInsights().map((i) => '<div><b>' + i[0] + '</b>' + i[1] + '</div>').join('');
                 bsDraw();
                 const tip = () => card.querySelector('#bs-tip');
+                const hl = (e, on) => {
+                    const n = e.target.closest && e.target.closest('.sk-n, .sk-t');
+                    const svg = card.querySelector('.sk-svg');
+                    if (!svg) return;
+                    svg.querySelectorAll('.sk-l').forEach((l) => l.classList.remove('hl'));
+                    svg.classList.remove('dim');
+                    if (!n || !on) return;
+                    const id = n.dataset.n;
+                    const set = new Set([id]);
+                    svg.querySelectorAll('.sk-l').forEach((l) => { if (l.dataset.s === id || l.dataset.t === id) { l.classList.add('hl'); set.add(l.dataset.s); set.add(l.dataset.t); } });
+                    svg.classList.add('dim');
+                };
+                card.addEventListener('mouseover', (e) => hl(e, true));
+                card.addEventListener('mouseout', (e) => hl(e, false));
                 card.addEventListener('click', (e) => {
                     const t = e.target;
                     const seg = t.closest('.bs-seg button');
                     if (seg) { e.stopPropagation(); const id = seg.parentNode.dataset.seg, v = seg.dataset.v; if (id === 'mode') BS.mode = v; else BS.range = v === 'all' ? 'all' : +v; bsDraw(); return; }
                     const chip = t.closest('.bs-chip[data-m], .bs-kpi');
                     if (chip) { BS.metric = chip.dataset.m; bsDraw(); return; }
+                    const fl = t.closest('.bs-chip[data-f]');
+                    if (fl) { BS.flow = fl.dataset.f; bsDraw(); return; }
                     const ov = t.closest('.bs-chip[data-o]');
                     if (ov) { BS.overlay = ov.dataset.o; bsDraw(); return; }
                     const slot = t.closest('.bs-slot');
