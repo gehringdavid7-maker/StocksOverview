@@ -476,6 +476,50 @@
         @keyframes skReveal { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
         .bs-sk.anim .sk-links { animation: skReveal .9s .2s cubic-bezier(.3, .7, .2, 1) both; }
         @media (prefers-reduced-motion: reduce) { .bs-sk.anim .sk-links { animation: none; } }
+
+        /* ---------- Kuchendiagramm-Overlay (iShares MSCI World) ---------- */
+        .widget.pie-card { width: 1400px; height: 860px; padding: 22px 28px 18px; display: flex; flex-direction: column; font-variant-numeric: tabular-nums; }
+        .pie-bar-top { margin-top: 14px; flex: none; }
+        .pie-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 14px; flex: none; }
+        .pie-kpi { background: #1A1A1A; border-radius: 14px; padding: 11px 16px; min-width: 0; }
+        .pie-kl { font-size: 13px; font-weight: 600; color: #a8a8a8; }
+        .pie-kv { font-size: 24px; font-weight: 700; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .pie-main { flex: 1; min-height: 0; display: grid; grid-template-columns: 540px 1fr; gap: 26px; margin-top: 14px; align-items: center; }
+        .pie-chart { height: 100%; display: flex; align-items: center; justify-content: center; }
+        .pie-svg { height: 100%; max-height: 540px; width: auto; overflow: visible; }
+        .pie-s { stroke: #3B3A3A; stroke-width: 2; cursor: pointer; transition: transform .25s cubic-bezier(.3, 1.4, .5, 1), opacity .2s ease, fill .2s ease; }
+        .pie-s.hl { fill: #6cb6ff; transform: translate(var(--dx), var(--dy)); }
+        .pie-svg.dim .pie-s:not(.hl) { opacity: 0.35; }
+        .pie-m1 { font-size: 20px; font-weight: 600; fill: #a8a8a8; }
+        .pie-m2 { font-size: 44px; font-weight: 700; fill: #fff; }
+        .pie-m3 { font-size: 18px; font-weight: 500; fill: #a8a8a8; }
+        .pie-list { height: 100%; overflow-y: auto; padding-right: 8px; align-self: stretch; scrollbar-width: thin; }
+        .pie-row { display: grid; grid-template-columns: 16px 64px minmax(0, 1fr) 150px 82px; align-items: center; gap: 12px; height: 38px; padding: 0 12px; border-radius: 10px; cursor: default; font-size: 16px; transition: background-color .15s ease, opacity .2s ease; }
+        .pie-row.hl { background: rgba(255, 255, 255, 0.12); }
+        .pie-list.dim .pie-row:not(.hl) { opacity: 0.45; }
+        .pie-list.nosym .pie-row { grid-template-columns: 16px minmax(0, 1fr) 150px 82px; }
+        .pie-list.nosym .pie-tk { display: none; }
+        .pie-sw { width: 14px; height: 14px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.25); }
+        .pie-tk { font-weight: 700; }
+        .pie-nm { color: #cfcfcf; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .pie-row.rest .pie-nm { color: #8f8f8f; }
+        .pie-bar { height: 8px; background: rgba(255, 255, 255, 0.08); border-radius: 4px; overflow: hidden; }
+        .pie-bar i { display: block; height: 100%; background: #fff; border-radius: 4px; opacity: 0.85; transform-origin: left; }
+        .pie-row.rest .pie-bar i { background: #5a5a5a; }
+        .pie-row.hl .pie-bar i { background: #6cb6ff; }
+        .pie-v { text-align: right; font-weight: 700; }
+        .pie-card .bs-src { flex: none; margin-top: 10px; }
+        #btn-index-pie:hover svg { transform: scale(1.12) rotate(-8deg); }
+
+        @keyframes sliceIn { from { opacity: 0; scale: 0.82; } to { opacity: 1; scale: 1; } }
+        @keyframes rowIn { from { opacity: 0; translate: 16px 0; } to { opacity: 1; translate: 0 0; } }
+        @keyframes barIn { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+        .focused .pie-s { transform-origin: 260px 260px; animation: sliceIn .6s cubic-bezier(.2, .9, .3, 1.2) both; animation-delay: calc(.22s + var(--i) * 28ms); }
+        .focused .pie-row { animation: rowIn .45s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(.3s + var(--i) * 24ms); }
+        .focused .pie-bar i { animation: barIn .7s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(.4s + var(--i) * 24ms); }
+        .focused .pie-kpi { animation: secIn .5s cubic-bezier(.2, .8, .2, 1) both; }
+        .focused .pie-kpi:nth-child(2) { animation-delay: .06s; } .focused .pie-kpi:nth-child(3) { animation-delay: .12s; } .focused .pie-kpi:nth-child(4) { animation-delay: .18s; }
+        @media (prefers-reduced-motion: reduce) { .focused .pie-s, .focused .pie-row, .focused .pie-bar i, .focused .pie-kpi { animation: none; } }
     </style>
     <script type="module" src="https://widgets.tradingview-widget.com/w/en/tv-single-ticker.js"></script>
     <script type="module" src="https://widgets.tradingview-widget.com/w/en/tv-seasonal-chart.js"></script>
@@ -575,7 +619,7 @@
     <div id="focus-backdrop"></div>
 
     <div class="dashboard">
-        <div class="widget"><div class="widget-title">Index</div><div class="ticker-item"><tv-single-ticker symbol="SIX:WORLD"></tv-single-ticker></div><div class="ticker-item"><tv-single-ticker symbol="AMEX:VOO"></tv-single-ticker></div><div class="ticker-item"><tv-single-ticker symbol="AMEX:COPX"></tv-single-ticker></div><div class="ticker-item"><tv-single-ticker symbol="NASDAQ:QQQ"></tv-single-ticker></div></div>
+        <div class="widget"><button class="zoom-btn" id="btn-index-pie" type="button" title="iShares MSCI World: Anteile" aria-label="iShares MSCI World: Anteile"><svg viewBox="0 0 24 24"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg></button><div class="widget-title">Index</div><div class="ticker-item"><tv-single-ticker symbol="SIX:WORLD"></tv-single-ticker></div><div class="ticker-item"><tv-single-ticker symbol="AMEX:VOO"></tv-single-ticker></div><div class="ticker-item"><tv-single-ticker symbol="AMEX:COPX"></tv-single-ticker></div><div class="ticker-item"><tv-single-ticker symbol="NASDAQ:QQQ"></tv-single-ticker></div></div>
         <div class="widget stocks-widget">
             <button class="zoom-btn zoom-btn-left" id="btn-stocks-folder" type="button" title="Stock folder" aria-label="Stock folder"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg></button>
             <button class="zoom-btn" id="btn-stocks-detail" type="button" title="Stock details" aria-label="Stock details"><svg viewBox="0 0 24 24"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg></button>
@@ -1677,6 +1721,121 @@ const BALANCE_DATA = {
             returnTo = panel || null;
             openFocus(card, true);
         }
+
+
+        // ---------- Kuchendiagramm: Anteile im iShares Core MSCI World ----------
+        const PIE_DATA = {
+            holdings: {
+                total: 'Top 25 holdings', rest: 'Rest of the index', count: 1286,
+                asof: 'Weights as of 2 Nov 2026',
+                rows: [
+                    ['AAPL', 'Apple', 5.54], ['NVDA', 'NVIDIA', 5.18], ['MSFT', 'Microsoft', 3.99], ['AMZN', 'Amazon', 2.65],
+                    ['GOOGL', 'Alphabet (Class A)', 1.83], ['AVGO', 'Broadcom', 1.62], ['META', 'Meta Platforms', 1.49], ['GOOG', 'Alphabet (Class C)', 1.45],
+                    ['TSLA', 'Tesla', 1.29], ['LLY', 'Eli Lilly', 1.26], ['MU', 'Micron Technology', 1.05], ['JPM', 'JPMorgan Chase', 1.01],
+                    ['BRK.B', 'Berkshire Hathaway', 0.87], ['AMD', 'Advanced Micro Devices', 0.85], ['XOM', 'Exxon Mobil', 0.83], ['V', 'Visa', 0.79],
+                    ['JNJ', 'Johnson & Johnson', 0.72], ['ASML', 'ASML Holding', 0.68], ['WMT', 'Walmart', 0.62], ['MA', 'Mastercard', 0.60],
+                    ['ABBV', 'AbbVie', 0.57], ['COST', 'Costco', 0.51], ['CVX', 'Chevron', 0.47], ['CSCO', 'Cisco Systems', 0.45], ['PLTR', 'Palantir', 0.43]
+                ]
+            },
+            sectors: {
+                total: 'All sectors', rest: null,
+                asof: 'Sectors as of 9 Dec 2026',
+                rows: [
+                    ['', 'Information Technology', 27.46], ['', 'Financials', 16.28], ['', 'Industrials', 11.09], ['', 'Health Care', 10.63],
+                    ['', 'Consumer Discretionary', 9.11], ['', 'Communication', 7.72], ['', 'Consumer Staples', 5.62], ['', 'Energy', 4.25],
+                    ['', 'Materials', 3.24], ['', 'Utilities', 2.63], ['', 'Real estate & other', 1.97]
+                ]
+            }
+        };
+        const PIE = { view: 'holdings', card: null };
+        const pieFmt = (v) => v.toLocaleString('de-CH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' %';
+        function pieRows() {
+            const d = PIE_DATA[PIE.view];
+            const rows = d.rows.map((r, i) => ({ id: 'p' + i, tk: r[0], name: r[1], v: r[2] }));
+            const sum = rows.reduce((a, r) => a + r.v, 0);
+            if (d.rest) rows.push({ id: 'prest', tk: '', name: d.rest + ' (' + (d.count - rows.length).toLocaleString('de-CH') + ' holdings)', v: 100 - sum, rest: true });
+            const n = d.rows.length;
+            rows.forEach((r, i) => { r.col = r.rest ? '#242424' : 'hsl(0 0% ' + (95 - (i / Math.max(n - 1, 1)) * 52).toFixed(1) + '%)'; });
+            return { rows, sum };
+        }
+        function pieArc(cx, cy, r0, r1, a0, a1) {
+            const p = (r, a) => [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+            const big = a1 - a0 > Math.PI ? 1 : 0, A = p(r1, a0), B = p(r1, a1), C = p(r0, a1), D = p(r0, a0);
+            return 'M' + A + ' A' + r1 + ',' + r1 + ' 0 ' + big + ' 1 ' + B + ' L' + C + ' A' + r0 + ',' + r0 + ' 0 ' + big + ' 0 ' + D + ' Z';
+        }
+        function pieDraw() {
+            const c = PIE.card, d = PIE_DATA[PIE.view], { rows, sum } = pieRows();
+            const max = Math.max.apply(null, rows.filter((r) => !r.rest).map((r) => r.v));
+            let a = -Math.PI / 2, svg = '';
+            rows.forEach((r, i) => {
+                const a1 = a + r.v / 100 * Math.PI * 2;
+                r.mid = (a + a1) / 2;
+                svg += '<path class="pie-s' + (r.rest ? ' rest' : '') + '" data-id="' + r.id + '" style="--i:' + i + ';--dx:' + (Math.cos(r.mid) * 9).toFixed(1) + 'px;--dy:' + (Math.sin(r.mid) * 9).toFixed(1) + 'px" fill="' + r.col + '" d="' + pieArc(260, 260, 150, 244, a, Math.max(a1 - 0.004, a + 0.001)) + '"/>';
+                a = a1;
+            });
+            const first = rows[0];
+            c.querySelector('.pie-chart').innerHTML = '<svg viewBox="0 0 520 520" class="pie-svg">' + svg +
+                '<g class="pie-mid" text-anchor="middle"><text class="pie-m1" x="260" y="236"></text><text class="pie-m2" x="260" y="290"></text><text class="pie-m3" x="260" y="322"></text></g></svg>';
+            c.querySelector('.pie-list').classList.toggle('nosym', PIE.view !== 'holdings');
+            c.querySelector('.pie-list').innerHTML = rows.map((r, i) =>
+                '<div class="pie-row' + (r.rest ? ' rest' : '') + '" data-id="' + r.id + '" style="--i:' + i + '"><span class="pie-sw" style="background:' + r.col + '"></span>' +
+                '<span class="pie-tk">' + (r.tk || '') + '</span><span class="pie-nm">' + r.name.replace(/&/g, '&amp;') + '</span>' +
+                '<span class="pie-bar"><i style="width:' + (r.rest ? 100 : r.v / max * 100) + '%"></i></span><span class="pie-v">' + pieFmt(r.v) + '</span></div>').join('');
+            const top = (n) => rows.slice(0, n).reduce((x, r) => x + r.v, 0);
+            const k = PIE.view === 'holdings'
+                ? [['Top 5', pieFmt(top(5))], ['Top 10', pieFmt(top(10))], ['Top 25', pieFmt(sum)], ['Holdings in the fund', d.count.toLocaleString('de-CH')]]
+                : [['Largest sector', rows[0].name], ['Top 3 sectors', pieFmt(top(3))], ['Top 5 sectors', pieFmt(top(5))], ['Sectors shown', String(rows.length)]];
+            c.querySelector('.pie-kpis').innerHTML = k.map((x) => '<div class="pie-kpi"><div class="pie-kl">' + x[0] + '</div><div class="pie-kv">' + x[1] + '</div></div>').join('');
+            c.querySelectorAll('.bs-seg button').forEach((b) => b.classList.toggle('on', b.dataset.v === PIE.view));
+            c.querySelector('.bs-asof').textContent = d.asof;
+            c._rows = rows; c._sum = sum;
+            pieMid(null);
+        }
+        function pieMid(id) {
+            const c = PIE.card, d = PIE_DATA[PIE.view];
+            const r = id ? c._rows.find((x) => x.id === id) : null;
+            c.querySelector('.pie-m1').textContent = r ? (r.tk || '') : '';
+            const m2 = c.querySelector('.pie-m2'), m3 = c.querySelector('.pie-m3');
+            if (r) {
+                m2.textContent = pieFmt(r.v); m3.textContent = r.name.length > 26 ? r.name.slice(0, 25) + '…' : r.name;
+            } else {
+                m2.textContent = PIE.view === 'holdings' ? pieFmt(c._sum) : '100 %'; m3.textContent = d.total;
+            }
+            c.querySelectorAll('[data-id]').forEach((e) => e.classList.toggle('hl', !!r && e.dataset.id === id));
+            c.querySelector('.pie-svg').classList.toggle('dim', !!r);
+            c.querySelector('.pie-list').classList.toggle('dim', !!r);
+        }
+        function openPie() {
+            if (finCard) { finCard.remove(); finCard = null; }
+            const card = document.createElement('div');
+            card.className = 'widget popup-card pie-card';
+            card.setAttribute('data-popup', '');
+            card.dataset.focusW = '1400'; card.dataset.focusH = '860';
+            card.innerHTML =
+                '<div class="bs-top"><span class="bs-title">IWDA</span><span class="bs-name">iShares Core MSCI World UCITS ETF · Index weights</span><span class="bs-asof"></span></div>' +
+                '<div class="pie-bar-top"><div class="bs-seg"><button type="button" data-v="holdings">Top 25 holdings</button><button type="button" data-v="sectors">Sectors</button></div></div>' +
+                '<div class="pie-kpis"></div>' +
+                '<div class="pie-main"><div class="pie-chart"></div><div class="pie-list"></div></div>' +
+                '<div class="bs-src">Source: iShares Core MSCI World UCITS ETF (IWDA / SWDA). Holdings weights: top 25 as of 2 Nov 2026 (via stockanalysis.com, based on iShares data); sectors: iShares, 9 Dec 2026 (real estate &amp; other = remainder to 100 %). Alphabet is listed with both share classes (GOOGL 1.83 % + GOOG 1.45 % = 3.28 %). Weights change daily.</div>';
+            const x = document.createElement('button');
+            x.type = 'button'; x.className = 'zoom-btn'; x.title = 'Close'; x.setAttribute('aria-label', 'Close');
+            x.innerHTML = ICONS;
+            x.addEventListener('click', (e) => { e.stopPropagation(); closeFocus(); });
+            card.prepend(x);
+            card.addEventListener('click', (e) => {
+                const b = e.target.closest('.bs-seg button');
+                if (b && b.dataset.v !== PIE.view) { PIE.view = b.dataset.v; card.classList.add('redraw'); pieDraw(); }
+            });
+            card.addEventListener('mouseover', (e) => { const t = e.target.closest('[data-id]'); pieMid(t ? t.dataset.id : null); });
+            card.addEventListener('mouseleave', () => pieMid(null));
+            PIE.card = card; PIE.view = 'holdings';
+            document.querySelector('.main-container').appendChild(card);
+            pieDraw();
+            finCard = card; returnTo = null;
+            openFocus(card, true);
+        }
+        const pieBtn = document.getElementById('btn-index-pie');
+        if (pieBtn) pieBtn.addEventListener('click', (e) => { e.stopPropagation(); openPie(); });
 
         function setLabel(el, open) {
             const btn = el.querySelector(':scope > .zoom-btn');
